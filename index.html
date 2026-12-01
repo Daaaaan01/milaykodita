@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-    <title>Mila: Guardia del Jardín</title>
+    <title>Mila-tär: Blitzkrieg</title>
     <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Special+Elite&display=swap"
         rel="stylesheet">
     <style>
@@ -105,6 +105,16 @@
             outline-offset: 2px
         }
 
+        #pause-button {
+            position: fixed;
+            top: max(14px, env(safe-area-inset-top, 0px));
+            left: 14px;
+            z-index: 12;
+            display: none;
+            padding: 8px 12px;
+            font-size: 14px;
+        }
+
         #modal {
             position: fixed;
             inset: 0;
@@ -125,6 +135,72 @@
             border: 5px double var(--ol);
             padding: 24px;
             line-height: 1.5
+        }
+
+        .card.art-card {
+            max-width: 900px;
+            width: min(820px, calc(100vw - 80px));
+        }
+
+        .art-gallery {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        .art-gallery h3 {
+            grid-column: 1 / -1;
+            margin: 8px 0 0;
+            color: var(--ol);
+            font-family: "Black Ops One", Impact, sans-serif;
+        }
+
+        .art-figure {
+            margin: 0;
+            padding: 8px;
+            background: #222719;
+            color: var(--kh);
+            border: 1px solid #78652f;
+        }
+
+        .art-figure svg {
+            display: block;
+            width: 100%;
+            height: 190px;
+            background: #1c2118;
+        }
+
+        .art-figure figcaption {
+            padding: 8px 3px 2px;
+            font-size: 13px;
+        }
+
+        .art-figure strong {
+            color: var(--gd);
+            font-family: "Black Ops One", Impact, sans-serif;
+        }
+
+        .art-figure img {
+            display: block;
+            width: 100%;
+            height: 190px;
+            object-fit: cover;
+            background: #1c2118;
+        }
+
+        .art-figure canvas {
+            position: static;
+            inset: auto;
+            display: block;
+            width: 100%;
+            height: 160px;
+            background: #1c2118;
+        }
+
+        .art-folder-link {
+            display: inline-block;
+            margin-top: 12px;
+            text-decoration: none;
         }
 
         .card h2 {
@@ -243,6 +319,8 @@
                 font-size: 34px
             }
             .b { padding: 9px 14px; font-size: 15px; }
+            .art-gallery { grid-template-columns: 1fr; }
+            .art-figure svg, .art-figure img, .art-figure canvas { height: 140px; }
         }
     </style>
 </head>
@@ -251,11 +329,12 @@
     <canvas id="c"></canvas>
     <div id="ui">
         <div id="menu">
-            <h1>MILA</h1>
+            <h1>Mila-tär</h1>
             <p class="s">El camino de Mila a casa</p>
             <button class="b" onclick="start('story')">MODO HISTORIA</button>
             <button class="b" onclick="start('endless')">OLEADAS INFINITAS</button>
             <button class="b" onclick="story()">HISTORIA</button>
+            <button class="b" onclick="artGallery()">ARTE DEL VIDEOJUEGO</button>
             <button class="b" onclick="arsenal()">ARSENAL</button>
             <button class="b" onclick="opts()">OPCIONES</button>
             <button class="b" onclick="cred()">CRÉDITOS</button>
@@ -275,10 +354,13 @@
         </div>
     </div>
 
+    <button id="pause-button" class="b" type="button" onclick="pauseGame()" aria-label="Pausar juego">Ⅱ PAUSA</button>
     <div id="modal"></div>
     <script>
-        const cv = document.getElementById('c'), g = cv.getContext('2d'), M = document.getElementById('modal'), UI = document.getElementById('ui');
+        const cv = document.getElementById('c'), M = document.getElementById('modal'), UI = document.getElementById('ui');
+        let g = cv.getContext('2d');
         const MOB_UI = document.getElementById('mob-controls');
+        const PAUSE_BUTTON = document.getElementById('pause-button');
         const R = Math.random, TAU = Math.PI * 2, rr = (a, b) => a + R() * (b - a);
 
         // Detección precisa de dispositivo móvil vs PC (evita falsos positivos en laptops táctiles)
@@ -297,32 +379,47 @@
 
             if (mode === 'play') {
                 MOB_UI.style.display = S.touch ? 'block' : 'none';
+                PAUSE_BUTTON.style.display = 'block';
                 cv.style.cursor = S.touch ? 'default' : 'crosshair';
             } else {
                 MOB_UI.style.display = 'none';
+                PAUSE_BUTTON.style.display = 'none';
             }
         }
 
         const DF = [{ n: 'Recluta', sp: .8, hp: .8, sr: 1.3, dm: .7 }, { n: 'Veterano', sp: 1, hp: 1, sr: 1, dm: 1 }, { n: 'Pesadilla', sp: 1.25, hp: 1.4, sr: .65, dm: 1.4 }];
-        const ET = { a: { r: 11, hp: 2, sp: 100, pts: 100, dm: 8 }, b: { r: 20, hp: 8, sp: 48, pts: 250, dm: 16 }, s: { r: 26, hp: 20, sp: 72, pts: 400, dm: 22 } };
+        const ET = {
+            a: { r: 11, hp: 2, sp: 100, pts: 100, dm: 8 },
+            b: { r: 20, hp: 8, sp: 48, pts: 250, dm: 16 },
+            s: { r: 26, hp: 20, sp: 72, pts: 400, dm: 22 },
+            m: { r: 8, hp: 2, sp: 165, pts: 160, dm: 6 },
+            w: { r: 17, hp: 14, sp: 38, pts: 320, dm: 18 },
+            f: { r: 13, hp: 5, sp: 92, pts: 220, dm: 10 }
+        };
+        const EN = { a: 'Hormiga roja', b: 'Escarabajo verde', s: 'Araña lobo', m: 'Mosquito', w: 'Gorgojo', f: 'Luciérnaga' };
         const WP = [{ n: 'Cerbatana', d: 'Un dardo preciso y rápido. Cuesta 1 aguja.', cd: .15, pel: 1, sp: .03, dm: 1, ac: 1 }, { n: 'Dispersor', d: 'Cinco agujas en abanico, corto alcance. Cuesta 3.', cd: .55, pel: 5, sp: .28, dm: 1, ac: 3, lf: .45 }, { n: 'Ballesta de alfiler', d: 'Lenta, atraviesa enemigos y pega 5. Cuesta 2.', cd: .7, pel: 1, sp: 0, dm: 5, ac: 2, pi: 1 }];
-        const SKP = [[{ id: 'fl', n: 'FLASH', c: 300, d: 'Destello que aturde a todos 5 s.' }, { id: 'bo', n: 'BOTIQUÍN', c: 300, d: 'Cura 50 de vida y da 30 agujas.' }], [{ id: 'mo', n: 'MORTERO', c: 600, d: 'Semillas explosivas en el cursor.' }, { id: 'es', n: 'ESCUDO', c: 600, d: 'Invulnerable durante 8 s.' }], [{ id: 'ko', n: 'KODA', c: 1000, d: 'Koda se lleva al enemigo marcado.' }, { id: 'fr', n: 'FRENESÍ', c: 1000, d: '10 s de disparo doble sin gastar agujas.' }]];
+        const SKP = [
+            [{ id: 'fl', n: 'FLASH', c: 300, d: 'Destello que aturde a todos 5 s.' }, { id: 'bo', n: 'BOTIQUÍN', c: 300, d: 'Cura 50 de vida y da 30 agujas.' }, { id: 'on', n: 'ONDA SÍSMICA', c: 450, d: 'Empuja y daña a los enemigos cercanos.' }],
+            [{ id: 'mo', n: 'MORTERO', c: 600, d: 'Semillas explosivas en el cursor.' }, { id: 'es', n: 'ESCUDO', c: 600, d: 'Invulnerable durante 8 s.' }, { id: 'ra', n: 'RED DE RAÍCES', c: 750, d: 'Enreda y ralentiza a todos los enemigos.' }],
+            [{ id: 'ko', n: 'KODA', c: 1000, d: 'Koda se lleva al enemigo marcado.' }, { id: 'fr', n: 'FRENESÍ', c: 1000, d: '10 s de disparo doble sin gastar agujas.' }, { id: 'espo', n: 'NUBE DE ESPORAS', c: 1200, d: 'Un campo tóxico daña a los enemigos durante 8 s.' }]
+        ];
         const EQ = [0, 0, 0], SK = [{}, {}, {}]; let WE = 0;
         function eq() { SK.forEach((k, i) => Object.assign(k, SKP[i][EQ[i]])) } eq();
         const CH = [
-            { n: 'Capítulo 1: La fuga', th: { a: '#9a7448', b: '#4a3420', d: 1, lv: 0, gr: 0 }, g: 10, b: 0, s: 0, i: 'Una noche, Mila empujó la puerta de su caja de cartón y salió a explorar el cuarto de Mia. Cuando quiso volver, ya no encontraba la caja. Para colmo, unas hormigas entraron por la ventana. Abre camino por el piso de madera.', o: 'Mila cruzó el cuarto, pero la caja no está aquí. Un olor conocido llega desde el pasillo.' },
-            { n: 'Capítulo 2: Pasillo y cocina', th: { a: '#d2cab4', b: '#7b7462', d: 2, lv: 0, gr: 0 }, g: 16, b: .12, s: 0, bo: 1, i: 'Las baldosas de la cocina están frías y llenas de migajas, y eso atrae a los escarabajos. Mila oye a lo lejos la voz de Mia llamándola. ¡Sigue adelante!', o: 'La voz de Mia suena más cerca, pero viene de afuera. Mila se escabulle bajo la puerta del patio.' },
-            { n: 'Capítulo 3: El patio', th: { a: '#74502c', b: '#2f1f0e', d: 0, lv: 8, gr: 1 }, g: 22, b: .25, s: .04, i: 'El patio es enorme visto desde el suelo. Hojas, piedras y tapas de botella sirven de cobertura. Aquí viven las arañas lobo, así que cuida tu espalda.', o: 'Entre las raíces, Mila vio una ventana iluminada: ahí está la casa. Solo falta cruzar el jardín oscuro.' },
-            { n: 'Capítulo 4: Noche en el jardín', th: { a: '#3f3c2a', b: '#12110a', d: 0, lv: 8, gr: 1 }, g: 28, b: .3, s: .12, bo: 2, i: 'Ha caído la noche y el jardín está lleno de enemigos. Koda, el gato de la casa, vigila desde lejos: si juntas 1000 puntos de racha, responderá a tu llamado.', o: 'Mila llegó al pie de la escalera de la casa. Desde arriba se oye un maullido conocido: es Koda.' },
-            { n: 'Capítulo 5: El camino a casa', th: { a: '#b08550', b: '#53381d', d: 1, lv: 0, gr: 0 }, g: 34, b: .3, s: .2, bo: 3, i: 'Una última oleada guarda la entrada del cuarto de Mia. La caja de cartón está al fondo. ¡Un esfuerzo más!', o: 'Mila llegó a su caja. Mia la levantó con las dos manos, aliviada, y la abrazó. Koda ronroneó desde la repisa. Mila por fin estaba en casa.' }];
+            { n: 'Capítulo 1: La fuga', th: { a: '#9a7448', b: '#4a3420', d: 1, lv: 0, gr: 0 }, g: 10, b: 0, s: 0, m: .12, w: 0, f: 0, i: 'Una noche, Mila empujó la puerta de su caja de cartón y salió a explorar el cuarto de Mia. Cuando quiso volver, ya no encontraba la caja. Para colmo, unas hormigas entraron por la ventana. Abre camino por el piso de madera.', o: 'Mila cruzó el cuarto, pero la caja no está aquí. Un olor conocido llega desde el pasillo.' },
+            { n: 'Capítulo 2: Pasillo y cocina', th: { a: '#d2cab4', b: '#7b7462', d: 2, lv: 0, gr: 0 }, g: 16, b: .12, s: 0, m: .08, w: .04, f: 0, bo: 1, i: 'Las baldosas de la cocina están frías y llenas de migajas, y eso atrae a los escarabajos. Mila oye a lo lejos la voz de Mia llamándola. ¡Sigue adelante!', o: 'La voz de Mia suena más cerca, pero viene de afuera. Mila se escabulle bajo la puerta del patio.' },
+            { n: 'Capítulo 3: El patio', th: { a: '#74502c', b: '#2f1f0e', d: 0, lv: 8, gr: 1 }, g: 22, b: .25, s: .04, m: .12, w: .1, f: 0, i: 'El patio es enorme visto desde el suelo. Hojas, piedras y tapas de botella sirven de cobertura. Aquí viven las arañas lobo, así que cuida tu espalda.', o: 'Entre las raíces, Mila vio una ventana iluminada: ahí está la casa. Solo falta cruzar el jardín oscuro.' },
+            { n: 'Capítulo 4: Noche en el jardín', th: { a: '#3f3c2a', b: '#12110a', d: 0, lv: 8, gr: 1 }, g: 28, b: .3, s: .12, m: .14, w: .12, f: .05, bo: 2, i: 'Ha caído la noche y el jardín está lleno de enemigos. Koda, el gato de la casa, vigila desde lejos: si juntas 1000 puntos de racha, responderá a tu llamado.', o: 'Mila llegó al pie de la escalera de la casa. Desde arriba se oye un maullido conocido: es Koda.' },
+            { n: 'Capítulo 5: El camino a casa', th: { a: '#b08550', b: '#53381d', d: 1, lv: 0, gr: 0 }, g: 32, b: .3, s: .2, m: .15, w: .15, f: .08, bo: 3, i: 'Mila cruza el jardín trasero. El camino hacia el cobertizo está cubierto de insectos y la reina hormiga protege el paso.', o: 'Mila siguió el rastro de migas hasta el cobertizo del jardín.' },
+            { n: 'Capítulo 6: El cobertizo', th: { a: '#78805a', b: '#26321e', d: 0, lv: 5, gr: 1 }, g: 36, b: .24, s: .18, m: .18, w: .16, f: .14, bo: 4, i: 'El cobertizo está cubierto de hojas y telarañas. Una luciérnaga enorme ilumina el camino, pero su resplandor también atrae a sus guardianes.', o: 'La luz de la luciérnaga se apagó. Al otro lado del seto, Mila reconoce la ventana de Mia.' },
+            { n: 'Capítulo 7: El seto', th: { a: '#38522b', b: '#142014', d: 0, lv: 10, gr: 1 }, g: 40, b: .25, s: .22, m: .2, w: .18, f: .15, bo: 5, i: 'El seto parece un bosque interminable. Un gorgojo acorazado y su enjambre bloquean el único paso hacia la casa.', o: 'Mila encontró una rendija bajo la puerta trasera. La habitación de Mia está al otro lado.' },
+            { n: 'Capítulo 8: La última puerta', th: { a: '#b08550', b: '#392116', d: 1, lv: 2, gr: 0 }, g: 44, b: .28, s: .24, m: .2, w: .18, f: .18, bo: 6, i: 'Ya casi está en casa. Una última amenaza zumba sobre el umbral: el mosquito guardián no dejará pasar a Mila sin luchar.', o: 'Mila llegó a su caja. Mia la levantó con las dos manos, aliviada, y la abrazó. Koda ronroneó desde la repisa. Mila por fin estaba en casa.' }];
 
         let W, H, bg, obs = [], mode = 'menu', gameType = 'story', T = 0, mx = 0, my = 0, md = false, keys = {}, pollen = [];
-        let P, en, bl, pt, sd, ex, tt, kd, sp, score, kills, time, spT, radT, pingT, laser, shake, hint, flash, ch = 0, done = false, ammo = 60, pk = [], fw = 0, bs = false, cn = null, frT = 0;
+        let P, en, bl, pt, sd, ex, tt, kd, sp, score, kills, time, spT, radT, pingT, laser, shake, hint, flash, ch = 0, done = false, ammo = 60, pk = [], fw = 0, bs = false, cn = null, frT = 0, streakCine = null, sporeT = 0, sporeTick = 0;
 
-        // Variables Modo Infinito
         let wave = 1, waveToSpawn = 0, waveDelay = 0, waveBanner = 0;
 
-        // Variables Móvil
         let joyL = { id: null, dx: 0, dy: 0 }, joyR = { id: null, dx: 0, dy: 0 }, mobSprint = false;
 
         function tx(s, x, y, c, z, a = 'left') { g.fillStyle = c; g.font = z + 'px "Special Elite",monospace'; g.textAlign = a; g.fillText(s, x, y) }
@@ -330,27 +427,33 @@
         function E(x, y, a, b, c, rot = 0) { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, a, b, rot, 0, TAU); g.fill() }
         function Ln(x1, y1, x2, y2, c, w) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke() }
 
-        /* ---------- AUDIO ---------- */
         let AC, mg;
         function au() { if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); mg = AC.createGain(); mg.gain.value = S.vol; mg.connect(AC.destination) } if (AC.state === 'suspended') AC.resume() }
         function tone(f1, f2, d, ty = 'sine', v = .3, dl = 0) { if (!AC) return; const t = AC.currentTime + dl, o = AC.createOscillator(), n = AC.createGain(); o.type = ty; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(Math.max(f2, 1), t + d); n.gain.setValueAtTime(v, t); n.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(n); n.connect(mg); o.start(t); o.stop(t + d) }
         function noise(d, fq, v = .3, q = 1, dl = 0) { if (!AC) return; const t = AC.currentTime + dl, b = AC.createBuffer(1, AC.sampleRate * d, AC.sampleRate), a = b.getChannelData(0); for (let i = 0; i < a.length; i++)a[i] = R() * 2 - 1; const s = AC.createBufferSource(), f = AC.createBiquadFilter(), n = AC.createGain(); s.buffer = b; f.type = 'bandpass'; f.frequency.value = fq; f.Q.value = q; n.gain.setValueAtTime(v, t); n.gain.exponentialRampToValueAtTime(.001, t + d); s.connect(f); f.connect(n); n.connect(mg); s.start(t) }
         const SFX = {
-            shot() { noise(.07, 3200, .22, 1.5); tone(900, 300, .06, 'triangle', .1) },
-            ready() { tone(660, 660, .12, 'square', .12); tone(990, 990, .22, 'square', .12, .13) },
+            shot() { noise(.055, 2800, .2, 1.8); tone(1050, 360, .09, 'triangle', .12); tone(210, 110, .08, 'sine', .09) },
+            ready() { tone(523, 523, .12, 'triangle', .14); tone(784, 784, .16, 'triangle', .13, .1); tone(1047, 1047, .24, 'sine', .12, .24) },
             roar() { tone(380, 200, .25, 'sawtooth', .18); tone(200, 430, .35, 'sawtooth', .2, .22); tone(430, 100, .8, 'sawtooth', .24, .55); noise(.9, 260, .3, .8, .1) },
-            pop() { noise(.1, 600, .22); tone(300, 90, .1, 'sawtooth', .08) },
-            boom() { noise(.45, 200, .5, .7); tone(120, 30, .45, 'sine', .5) },
-            hurt() { tone(240, 90, .2, 'sawtooth', .2) },
-            bite() { noise(.15, 1200, .5, 2); tone(160, 50, .25, 'square', .35) },
-            flash() { noise(.5, 5000, .4, .5); tone(2400, 2400, .6, 'sine', .12) },
-            click() { tone(500, 500, .05, 'square', .08) },
-            dodge() { noise(.14, 900, .25, 1.2); tone(220, 480, .12, 'sine', .14) },
-            wave() { tone(440, 554, .15, 'triangle', .2); tone(554, 659, .15, 'triangle', .2, .15); tone(659, 880, .3, 'triangle', .25, .3) }
+            pop() { noise(.08, 850, .2, 1.2); tone(420, 120, .16, 'triangle', .13) },
+            boom() { noise(.42, 170, .45, .8); noise(.18, 900, .16, .6, .03); tone(140, 32, .55, 'sine', .42) },
+            hurt() { tone(280, 72, .24, 'sawtooth', .16); noise(.11, 420, .12, .9) },
+            bite() { noise(.13, 1450, .36, 2); tone(210, 48, .28, 'square', .27); tone(620, 170, .14, 'triangle', .12, .08) },
+            flash() { noise(.38, 4300, .32, .65); tone(1760, 2600, .38, 'sine', .13); tone(880, 440, .22, 'triangle', .1, .08) },
+            click() { tone(520, 390, .055, 'triangle', .07) },
+            dodge() { noise(.12, 1050, .22, 1.2); tone(180, 520, .15, 'sine', .13); tone(760, 420, .08, 'triangle', .08, .04) },
+            wave() { tone(440, 554, .15, 'triangle', .18); tone(554, 659, .15, 'triangle', .18, .15); tone(659, 880, .28, 'triangle', .22, .3); noise(.18, 700, .1, .8, .28) },
+            streak() { tone(180, 720, .22, 'sine', .16); tone(520, 1040, .18, 'triangle', .12, .08); noise(.12, 1800, .1, .9, .06) },
+            heal() { tone(392, 523, .18, 'sine', .12); tone(523, 659, .2, 'sine', .13, .14); tone(784, 1047, .32, 'triangle', .1, .3) },
+            shield() { tone(180, 620, .35, 'sine', .14); tone(740, 330, .5, 'triangle', .1, .08); noise(.22, 2400, .1, 1.3, .05) },
+            earth() { noise(.32, 115, .34, .7); tone(145, 38, .48, 'sine', .34); tone(72, 48, .3, 'triangle', .16, .08) },
+            mortar() { noise(.28, 520, .2, .8); tone(430, 120, .3, 'sawtooth', .12); tone(760, 260, .2, 'triangle', .08, .12) },
+            roots() { tone(150, 78, .35, 'triangle', .17); noise(.3, 380, .19, 1.5, .04); tone(320, 180, .28, 'sine', .12, .15) },
+            spores() { tone(360, 720, .28, 'sine', .12); tone(520, 260, .36, 'triangle', .11, .13); noise(.32, 1500, .1, .65, .05) },
+            frenzy() { tone(360, 940, .14, 'square', .1); tone(940, 420, .13, 'square', .09, .12); noise(.2, 2400, .13, 1.4, .05) }
         };
         const snd = k => { if (AC) SFX[k]() };
 
-        /* ---------- ESCENARIO ---------- */
         function scene() {
             const TH = CH[ch % CH.length].th; bg = document.createElement('canvas'); bg.width = W; bg.height = H; const b = bg.getContext('2d');
             const gr = b.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, Math.max(W, H) * .7); gr.addColorStop(0, TH.a); gr.addColorStop(1, TH.b); b.fillStyle = gr; b.fillRect(0, 0, W, H);
@@ -372,8 +475,7 @@
         }
         addEventListener('resize', resize);
 
-        /* ---------- PERSONAJES ---------- */
-        function milaF(x, y, s, t, po = 0) {
+        function milaF(x, y, s, t, po = 0, action = '') {
             const w = Math.sin(t * 2.4), f = i => Math.sin(t * 3 + i) * 4, q = po == 1 ? Math.sin(t * 7) : 0; g.save(); g.translate(x, y); g.scale(s, s); g.lineCap = 'round'; g.lineJoin = 'round';
             E(0, 2, 62, 9, '#0004'); g.translate(0, -Math.abs(q) * 3);
             g.strokeStyle = '#f2b3b8'; g.lineWidth = 7; g.beginPath(); g.moveTo(30, -30); g.bezierCurveTo(90, -20 + w * 10, 105, -80, 135 + w * 12, -70 + w * 8); g.stroke();
@@ -383,8 +485,27 @@
             Ln(0, -112, 0, -34, '#8a7440', 2); Ln(-34, -135, -4, -108, '#9a8450', 4); Ln(34, -135, 4, -108, '#9a8450', 4);
             [-100, -72, -56].forEach(b => { C(-6, b, 3, '#5a4a20'); C(6, b, 3, '#5a4a20') });
             g.fillStyle = '#5a3d1e'; g.fillRect(-42, -88, 84, 10); g.fillStyle = '#c9a227'; g.fillRect(-8, -90, 16, 14); g.fillStyle = '#5a3d1e'; g.fillRect(-4, -87, 8, 8);
-            Ln(34, -128, 50 + q * 5, -72, '#b79f6a', 17); C(50 + q * 5, -64, 8, po ? '#f6d6d4' : '#fff');
-            if (!po) { Ln(-34, -128, -68, -136, '#b79f6a', 16); Ln(-68, -136, -40 + w * 2, -188, '#b79f6a', 16); Ln(-45 + w * 2, -178, -35 + w * 2, -182, '#8a7440', 4) } else { Ln(-34, -128, -50 - q * 5, -72, '#b79f6a', 16); C(-50 - q * 5, -64, 8, '#f6d6d4') }
+            if (action) {
+                const gestures = {
+                    fl: { l: [-66, -195], r: [65, -188], weapon: true },
+                    bo: { l: [-20, -86], r: [20, -86] },
+                    on: { l: [-65, -112], r: [65, -112] },
+                    mo: { l: [-66, -166], r: [78, -154], weapon: true },
+                    es: { l: [-78, -110], r: [78, -110] },
+                    ko: { l: [-58, -160], r: [88, -145], weapon: true },
+                    fr: { l: [-86, -150], r: [86, -150], weapon: true },
+                    ra: { l: [-88, -90], r: [88, -90] },
+                    espo: { l: [-48, -170], r: [48, -170] }
+                };
+                const pose = gestures[action] || gestures.fl;
+                Ln(-34, -128, -48, -108, '#b79f6a', 16); Ln(-48, -108, pose.l[0], pose.l[1], '#b79f6a', 16);
+                Ln(34, -128, 48, -108, '#b79f6a', 16); Ln(48, -108, pose.r[0], pose.r[1], '#b79f6a', 16);
+                C(pose.l[0], pose.l[1], 8, '#f6d6d4'); C(pose.r[0], pose.r[1], 8, '#f6d6d4');
+                if (pose.weapon) { Ln(pose.l[0], pose.l[1], pose.l[0] + 14, pose.l[1] - 25, '#d9d2c4', 4); C(pose.l[0] + 14, pose.l[1] - 25, 2, '#333') }
+            } else {
+                Ln(34, -128, 50 + q * 5, -72, '#b79f6a', 17); C(50 + q * 5, -64, 8, po ? '#f6d6d4' : '#fff');
+                if (!po) { Ln(-34, -128, -68, -136, '#b79f6a', 16); Ln(-68, -136, -40 + w * 2, -188, '#b79f6a', 16); Ln(-45 + w * 2, -178, -35 + w * 2, -182, '#8a7440', 4) } else { Ln(-34, -128, -50 - q * 5, -72, '#b79f6a', 16); C(-50 - q * 5, -64, 8, '#f6d6d4') }
+            }
             C(-40, -178, 16, '#7a6258'); C(-40, -178, 12, '#e8a8ac'); C(40, -178, 16, '#7a6258'); C(40, -178, 12, '#e8a8ac');
             C(0, -168, 34, '#5b4b42'); g.fillStyle = '#766459'; g.beginPath(); g.moveTo(-17, -160); g.quadraticCurveTo(0, -120, 17, -160); g.fill();
             E(-12, -166, 4, 5.5, '#000'); E(12, -166, 4, 5.5, '#000'); C(-11, -168, 1.5, '#fff'); C(13, -168, 1.5, '#fff'); C(0, -136, 4.5, '#f08fa0');
@@ -437,19 +558,31 @@
             const L = (n, len, c, k) => { g.strokeStyle = c; g.lineWidth = 2; for (let i = 0; i < n; i++)for (const d of [-1, 1]) { const xx = (i - (n - 1) / 2) * len * .45, q = Math.sin(p * k + i * 1.7 + (d > 0 ? 0 : 3)) * 3; g.beginPath(); g.moveTo(xx, 0); g.lineTo(xx + q, d * len * .7); g.lineTo(xx + q * 1.6 - 3, d * len * 1.05); g.stroke() } };
             if (e.t == 'a') { L(3, 13, '#3a0f08', 1); E(-9, 0, 8, 6, '#8a2a14'); E(0, 0, 5, 4.5, '#a33a1c'); C(8, 0, 5, '#7a1f0f'); Ln(11, -2, 16, -5, '#222', 1.5); Ln(11, 2, 16, 5, '#222', 1.5); Ln(10, -3, 17, -8, '#3a0f08', 1); Ln(10, 3, 17, 8, '#3a0f08', 1) }
             else if (e.t == 'b') { L(3, 22, '#111', .7); E(-1, 0, 22, 18, '#1d4a35'); E(-5, -6, 12, 5, '#4a9a70'); Ln(-21, 0, 19, 0, '#0a2018', 2); C(22, 0, 7, '#101'); Ln(27, -3, 33, -8, '#111', 3); Ln(27, 3, 33, 8, '#111', 3) }
-            else { L(4, 34, '#2a1810', 1); E(-14, 0, 17, 14, '#5a3a20'); E(-14, 0, 14, 4, '#8a6038'); E(6, 0, 11, 9, '#6b4526'); C(16, 0, 6, '#4a2c16'); C(19, -2, 1.6, '#f33'); C(19, 2, 1.6, '#f33'); Ln(21, -3, 26, -5, '#ddd', 1.5); Ln(21, 3, 26, 5, '#ddd', 1.5) }
+            else if (e.t == 's') { L(4, 34, '#2a1810', 1); E(-14, 0, 17, 14, '#5a3a20'); E(-14, 0, 14, 4, '#8a6038'); E(6, 0, 11, 9, '#6b4526'); C(16, 0, 6, '#4a2c16'); C(19, -2, 1.6, '#f33'); C(19, 2, 1.6, '#f33'); Ln(21, -3, 26, -5, '#ddd', 1.5); Ln(21, 3, 26, 5, '#ddd', 1.5) }
+            else if (e.t == 'm') {
+                L(3, 9, '#35201a', 1.5); E(-4, 0, 5, 3.5, '#594034'); E(2, 0, 4, 3, '#9a6241'); C(8, 0, 3, '#32231d');
+                g.strokeStyle = '#d7e9ef88'; g.lineWidth = 2; E(-1, -5, 5, 3, '#a8d7e044', -.4 + Math.sin(p * 8) * .2); E(-1, 5, 5, 3, '#a8d7e044', .4 - Math.sin(p * 8) * .2);
+                Ln(10, 0, 18, 0, '#4a3024', 1.5); Ln(4, -2, 7, -7, '#4a3024', 1); Ln(4, 2, 7, 7, '#4a3024', 1);
+            }
+            else if (e.t == 'w') {
+                L(4, 22, '#342314', 1); E(-4, 0, 17, 14, '#533d26'); E(-6, -2, 13, 10, '#8f6840'); E(11, 0, 7, 7, '#3e2a1c');
+                Ln(13, -3, 22, -9, '#d7c49c', 2); Ln(13, 3, 22, 9, '#d7c49c', 2); C(13, -2, 1.7, '#f33'); C(13, 2, 1.7, '#f33');
+            }
+            else if (e.t == 'f') {
+                L(3, 15, '#1b2b35', 1.2); E(-2, 0, 10, 7, '#293e53'); E(-6, -3, 7, 2.5, '#d5e5e888', -.5 + Math.sin(p * 7) * .2); E(-6, 3, 7, 2.5, '#d5e5e888', .5 - Math.sin(p * 7) * .2);
+                E(7, 0, 5, 4, '#a5b84a'); g.shadowColor = '#e6ff62'; g.shadowBlur = 12; C(8, 0, 3, '#eaff78'); C(13, -2, 1.5, '#dff'); C(13, 2, 1.5, '#dff');
+            }
             g.shadowBlur = 0; if (e.fl > 0) { g.globalAlpha = .6; C(0, 0, e.r / (e.k || 1), '#fff') }
             g.restore()
         }
 
-        /* ---------- JUEGO ---------- */
         function start(type = 'story') {
             au(); snd('click');
             gameType = type;
             UI.style.display = 'none';
             P = { x: W / 2, y: H / 2, hp: 100, st: 100, stDel: 0, a: 0, cd: 0, inv: 0, ph: 0, dash: 0, dcd: 0, da: 0 };
             mx = W / 2 + 120; my = H / 2;
-            ammo = 60; pk = []; fw = 0; frT = 0; en = []; bl = []; pt = []; sd = []; ex = []; tt = []; kd = [];
+            ammo = 60; pk = []; fw = 0; frT = 0; streakCine = null; sporeT = 0; sporeTick = 0; en = []; bl = []; pt = []; sd = []; ex = []; tt = []; kd = [];
             sp = 0; score = 0; kills = 0; time = 0; spT = 1; radT = 0; pingT = 0; laser = false; shake = 0; hint = 8; flash = 0; ch = 0;
             if (gameType === 'endless') {
                 wave = 1;
@@ -470,7 +603,7 @@
             waveBanner = 2.6;
             snd('wave');
             if (isBossWave) {
-                const bIdx = ((wave / 5 - 1) % 3) + 1;
+                const bIdx = ((wave / 5 - 1) % (BO.length - 1)) + 1;
                 const b = BO[bIdx];
                 const mult = 1 + (wave / 5 - 1) * 0.45;
                 const hp = b.hp * DF[S.df].hp * mult;
@@ -502,24 +635,37 @@
         function push(o, r) { for (const b of obs) { const dx = o.x - b.x, dy = o.y - b.y, d = Math.hypot(dx, dy) || 1, m = b.r + r; if (d < m) { o.x = b.x + dx / d * m; o.y = b.y + dy / d * m } } }
         function mk(t, x, y) {
             const wScale = gameType === 'endless' ? (1 + (wave - 1) * 0.08) : 1;
-            return { t, x, y, ...ET[t], hp: ET[t].hp * DF[S.df].hp * wScale, a: 0, ph: R() * 9, fl: 0, sc: 0 }
+            return { t, x, y, ...ET[t], hp: ET[t].hp * DF[S.df].hp * wScale, a: 0, ph: R() * 9, fl: 0, sc: 0, snare: 0 }
+        }
+        function pickEnemy(c) {
+            const choices = [['m', c.m || 0], ['w', c.w || 0], ['f', c.f || 0], ['b', c.b || 0], ['s', c.s || 0]];
+            const total = choices.reduce((sum, choice) => sum + choice[1], 0);
+            let roll = R() * Math.max(1, total);
+            for (const [type, weight] of choices) {
+                if (roll < weight) return type;
+                roll -= weight;
+            }
+            return 'a';
         }
         function spawn() {
             const sd = R() * 4 | 0, m = 40; let x, y; if (sd < 2) { x = sd ? W + m : -m; y = R() * H } else { y = sd == 2 ? -m : H + m; x = R() * W }
-            let t = 'a';
             if (gameType === 'endless') {
-                const bChance = Math.min(0.45, wave * 0.04);
-                const sChance = wave >= 3 ? Math.min(0.35, (wave - 2) * 0.035) : 0;
-                if (R() < sChance) t = 's';
-                else if (R() < bChance) t = 'b';
-                const n = t === 'a' ? Math.min(6, 2 + (wave / 2 | 0)) : 1;
+                const t = pickEnemy({
+                    b: Math.min(0.3, wave * 0.025),
+                    s: wave >= 3 ? Math.min(0.22, (wave - 2) * 0.025) : 0,
+                    m: Math.min(0.18, wave * 0.018),
+                    w: wave >= 2 ? Math.min(0.16, wave * 0.012) : 0,
+                    f: wave >= 4 ? Math.min(0.16, (wave - 3) * 0.015) : 0
+                });
+                const n = t === 'a' || t === 'm' || t === 'f' ? Math.min(6, 2 + (wave / 2 | 0)) : 1;
                 for (let i = 0; i < n && waveToSpawn > 0; i++) {
                     en.push(mk(t, x + rr(-30, 30), y + rr(-30, 30)));
                     waveToSpawn--;
                 }
             } else {
-                const c = CH[ch]; if (R() < c.b) t = 'b'; if (R() < c.s) t = 's';
-                const n = t == 'a' ? 2 + ch + (R() * 3 | 0) : 1; for (let i = 0; i < Math.min(n, 8); i++)en.push(mk(t, x + rr(-30, 30), y + rr(-30, 30)))
+                const t = pickEnemy(CH[ch]);
+                const n = t === 'a' || t === 'm' || t === 'f' ? 2 + ch + (R() * 3 | 0) : 1;
+                for (let i = 0; i < Math.min(n, 8); i++) en.push(mk(t, x + rr(-30, 30), y + rr(-30, 30)));
             }
         }
         function gain(p) { const b = sp; score += p; sp += p; SK.forEach(k => { if (b < k.c && sp >= k.c) snd('ready') }) }
@@ -527,7 +673,7 @@
             const idx = en.indexOf(e);
             if (idx > -1) en.splice(idx, 1);
             kills++; gain(e.pts);
-            if (!e.boss && R() < (e.t == 'a' ? .35 : .85)) pk.push({ x: e.x, y: e.y, n: e.t == 'a' ? 6 : e.t == 'b' ? 14 : 24 });
+            if (!e.boss && R() < (e.t == 'a' || e.t == 'm' ? .35 : .85)) pk.push({ x: e.x, y: e.y, n: e.t == 'a' ? 6 : e.t == 'm' ? 8 : e.t == 'b' ? 14 : 24 });
 
             if (gameType === 'story') {
                 if (e.boss) { done = true; en.length = 0; setTimeout(win, 1400) }
@@ -538,33 +684,74 @@
             for (let i = 0; i < 10; i++) { const a = R() * TAU, v = rr(30, 160); pt.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: rr(.3, .7), c: e.t == 'b' ? '#3f8a62' : '#9ac43a' }) }
         }
         function useSk(i) {
-            if (mode != 'play' || sp < SK[i].c) return; snd('click');
+            if (mode != 'play' || sp < SK[i].c) return; snd('streak');
             const id = SK[i].id;
+            streakCine = { t: 0, id, n: SK[i].n, c: id == 'on' ? '#e5c95c' : id == 'ra' ? '#79c45a' : id == 'espo' ? '#b77bda' : '#c9a227' };
             if (id == 'fl') { sp -= 300; snd('flash'); fw = 1; ex.push({ x: P.x, y: P.y, r: 0, m: 700, l: 1.5, rad: 1 }); for (const e of en) { e.stun = e.boss ? 2.5 : 5; e.wu = 0; e.dash = 0 } }
             if (id == 'mo') {
                 sp -= 600;
+                snd('mortar');
                 const tx = (S.touch && Math.hypot(joyR.dx, joyR.dy) < 0.1) ? P.x + Math.cos(P.a) * 140 : mx;
                 const ty = (S.touch && Math.hypot(joyR.dx, joyR.dy) < 0.1) ? P.y + Math.sin(P.a) * 140 : my;
                 for (let k = 0; k < 16; k++) { const a = R() * TAU, d = Math.sqrt(R()) * 130; sd.push({ x: tx + Math.cos(a) * d, y: ty + Math.sin(a) * d, d: k * .1, f: .9 }) }
             }
             if (id == 'ko') laser = !laser;
-            if (id == 'bo') { sp -= 300; P.hp = Math.min(100, P.hp + 50); ammo = Math.min(99, ammo + 30); snd('ready'); tt.push({ x: P.x, y: P.y - 30, s: '+50 vida', l: 1, c: '#9ac43a', z: 18 }) }
-            if (id == 'es') { sp -= 600; P.inv = 8; snd('ready') }
-            if (id == 'fr') { sp -= 1000; frT = 10; snd('roar') }
+            if (id == 'bo') { sp -= 300; P.hp = Math.min(100, P.hp + 50); ammo = Math.min(99, ammo + 30); snd('heal'); tt.push({ x: P.x, y: P.y - 30, s: '+50 vida', l: 1, c: '#9ac43a', z: 18 }) }
+            if (id == 'es') { sp -= 600; P.inv = 8; snd('shield') }
+            if (id == 'fr') { sp -= 1000; frT = 10; snd('frenzy') }
+            if (id == 'on') {
+                sp -= 450; shake = 14; flash = .2; ex.push({ x: P.x, y: P.y, r: 0, m: 310, l: .7, rad: 1 });
+                snd('earth');
+                for (const e of en.slice()) {
+                    if (Math.hypot(e.x - P.x, e.y - P.y) > 250 + e.r) continue;
+                    e.hp -= e.boss ? 24 : 14; e.stun = e.boss ? .7 : 1.1; e.wu = 0; e.dash = 0;
+                    const a = Math.atan2(e.y - P.y, e.x - P.x); e.x += Math.cos(a) * 75; e.y += Math.sin(a) * 75;
+                    if (e.hp <= 0) kill(e);
+                }
+            }
+            if (id == 'ra') {
+                sp -= 750; fw = .45;
+                snd('roots');
+                for (const e of en) { e.snare = e.boss ? 2.5 : 4; e.wu = 0; e.dash = 0 }
+            }
+            if (id == 'espo') { sp -= 1200; sporeT = 8; sporeTick = 0; snd('spores') }
         }
         function hurt(d) { if (P.inv > 0 || P.dash > 0) return; P.hp -= d * DF[S.df].dm; P.inv = .6; shake = 8; flash = .25; snd('hurt'); if (P.hp <= 0) over() }
         function over() {
-            mode = 'over'; cv.style.cursor = 'default'; laser = false; MOB_UI.style.display = 'none';
+            mode = 'over'; cv.style.cursor = 'default'; laser = false; MOB_UI.style.display = 'none'; PAUSE_BUTTON.style.display = 'none';
             if (gameType === 'endless') {
                 modal(`<h2>Fin de la resistencia</h2><p>Oleada alcanzada: <b>${wave}</b><br>Puntos totales: <b>${score}</b><br>Bajas totales: <b>${kills}</b><br>Tiempo sobrevivido: <b>${time | 0} s</b></p><button class="b" onclick="start('endless')">REINTENTAR INFINITO</button><button class="b" onclick="toMenu()">MENÚ</button>`);
             } else {
                 modal(`<h2>Caíste en combate</h2><p>Puntos: <b>${score}</b><br>Capítulo ${ch + 1}: <b>${kills}/${CH[ch].g}</b> bajas<br>Tiempo resistido: <b>${time | 0} s</b></p><button class="b" onclick="retry()">REINTENTAR CAPÍTULO</button><button class="b" onclick="toMenu()">MENÚ</button>`);
             }
         }
-        function toMenu() { cl(); mode = 'menu'; UI.style.display = 'flex'; MOB_UI.style.display = 'none'; cv.style.cursor = 'default' }
+        function pauseGame() {
+            if (mode !== 'play') return;
+            mode = 'paused'; laser = false; keys = {}; md = false; mobSprint = false;
+            MOB_UI.style.display = 'none'; PAUSE_BUTTON.style.display = 'none'; cv.style.cursor = 'default';
+            modal(`<h2>Pausa</h2><p>El juego está detenido.</p><button class="b" onclick="resumeGame()">CONTINUAR</button><button class="b" onclick="toMenu()">SALIR AL MENÚ</button>`);
+        }
+        function resumeGame() {
+            if (mode !== 'paused') return;
+            cl(); mode = 'play'; syncControlMode();
+        }
+        function toMenu() { cl(); mode = 'menu'; UI.style.display = 'flex'; MOB_UI.style.display = 'none'; PAUSE_BUTTON.style.display = 'none'; cv.style.cursor = 'default' }
 
         function update(dt) {
             time += dt; fw = Math.max(0, fw - dt); frT -= dt; hint -= dt;
+            if (streakCine && (streakCine.t += dt) >= 1.15) streakCine = null;
+            if (sporeT > 0) {
+                sporeT = Math.max(0, sporeT - dt);
+                sporeTick -= dt;
+                if (sporeTick <= 0) {
+                    sporeTick = .8;
+                    for (const e of en.slice()) {
+                        if (Math.hypot(e.x - P.x, e.y - P.y) > 190 + e.r) continue;
+                        e.hp -= e.boss ? 10 : 4; e.fl = .12;
+                        if (e.hp <= 0) kill(e);
+                    }
+                }
+            }
             P.inv -= dt; P.cd -= dt; P.dash -= dt; P.dcd -= dt; P.stDel -= dt;
             flash -= dt; shake = Math.max(0, shake - dt * 30); waveBanner = Math.max(0, waveBanner - dt);
             const d = DF[S.df];
@@ -634,7 +821,6 @@
                 if (dead) bl.splice(i, 1)
             }
 
-            // Lógica de oleadas / aparición de enemigos
             if (gameType === 'endless') {
                 if (waveDelay > 0) {
                     waveDelay -= dt;
@@ -662,6 +848,8 @@
 
             for (const e of en) {
                 if (e.stun > 0) { e.stun -= dt; e.fl -= dt; continue } let mul = 1;
+                const rooted = e.snare > 0;
+                e.snare = Math.max(0, e.snare - dt);
                 if (e.boss) {
                     const rg = e.hp < e.mhp * .5 ? 1.4 : 1; e.rg = rg; e.cd -= dt;
                     if (e.wu > 0) { e.wu -= dt; mul = 0; if (e.wu <= 0) e.dash = .8 }
@@ -674,7 +862,7 @@
                 let tx = P.x, ty = P.y, f = 1; if (e.sc > 0) { e.sc -= dt; f = -1.5; tx = e.sx; ty = e.sy } e.fl -= dt;
                 const an = Math.atan2(ty - e.y, tx - e.x), fa = f > 0 ? an : an + Math.PI, wb = e.t == 'a' && f > 0 ? Math.sin(time * 6 + e.ph) * .4 : 0; e.a = fa;
                 const wSpd = gameType === 'endless' ? (1 + Math.min(0.45, (wave - 1) * 0.025)) : 1;
-                const v = e.sp * d.sp * wSpd * Math.abs(f) * dt * mul; e.x += Math.cos(fa + wb) * v; e.y += Math.sin(fa + wb) * v; e.ph += v * .25;
+                const v = e.sp * d.sp * wSpd * Math.abs(f) * dt * mul * (rooted ? .38 : 1); e.x += Math.cos(fa + wb) * v; e.y += Math.sin(fa + wb) * v; e.ph += v * .25;
                 for (const o of en) if (o !== e) { const ddx = e.x - o.x, ddy = e.y - o.y, dd = Math.hypot(ddx, ddy) || 1, m = e.r + o.r; if (dd < m) { e.x += ddx / dd * (m - dd) / 2; e.y += ddy / dd * (m - dd) / 2 } }
                 push(e, e.r); if (e.sc <= 0 && Math.hypot(e.x - P.x, e.y - P.y) < e.r + 12) hurt(e.dm)
             }
@@ -714,6 +902,16 @@
 
             milaT(P.x, P.y, P.a, P.ph, P.dash);
             if (P.inv > 0 && P.dash <= 0 && (T * 20 | 0) % 2) { C(P.x, P.y, 18, '#f224') }
+            if (sporeT > 0) {
+                g.globalAlpha = .25 + Math.sin(T * 8) * .1;
+                g.strokeStyle = '#b77bda'; g.lineWidth = 4; g.beginPath(); g.arc(P.x, P.y, 190 + Math.sin(T * 5) * 8, 0, TAU); g.stroke();
+                g.globalAlpha = .08; C(P.x, P.y, 186, '#b77bda'); g.globalAlpha = 1;
+            }
+            for (const e of en) if (e.snare > 0) {
+                g.strokeStyle = '#79c45a99'; g.lineWidth = 2; g.beginPath(); g.arc(e.x, e.y, e.r + 6 + Math.sin(T * 8) * 2, 0, TAU); g.stroke();
+                Ln(e.x - e.r, e.y - e.r, e.x + e.r, e.y + e.r, '#79c45a88', 1);
+                Ln(e.x + e.r, e.y - e.r, e.x - e.r, e.y + e.r, '#79c45a88', 1);
+            }
 
             for (const b of bl) { Ln(b.x, b.y, b.x - b.vx * .03, b.y - b.vy * .03, '#f3e9c6', 2); C(b.x, b.y, 1.8, '#888') }
             for (const q of ex) {
@@ -725,7 +923,77 @@
             for (const k of kd) kodaD(k.x, k.y, k.a, k.ph, 1.9, k.car);
             for (const q of tt) { g.globalAlpha = Math.min(1, q.l * 2); tx(q.s, q.x, q.y, q.c, q.z, 'center'); g.globalAlpha = 1 }
             if (laser) { Ln(P.x, P.y, mx, my, '#f224', 1.5); const pu = Math.sin(T * 12) * 3; g.shadowColor = '#f00'; g.shadowBlur = 20; C(mx, my, 5, '#f22'); g.strokeStyle = '#f44'; g.lineWidth = 2; g.beginPath(); g.arc(mx, my, 14 + pu, 0, TAU); g.stroke(); g.shadowBlur = 0 }
-            g.restore(); if (flash > 0) { g.fillStyle = `rgba(255,${kd.some(k => k.out) ? 255 : 60},60,${flash * .5})`; g.fillRect(0, 0, W, H) } if (fw > 0) { g.fillStyle = `rgba(255,255,240,${Math.min(1, fw * 1.6)})`; g.fillRect(0, 0, W, H) } hud()
+            g.restore(); if (flash > 0) { g.fillStyle = `rgba(255,${kd.some(k => k.out) ? 255 : 60},60,${flash * .5})`; g.fillRect(0, 0, W, H) } if (fw > 0) { g.fillStyle = `rgba(255,255,240,${Math.min(1, fw * 1.6)})`; g.fillRect(0, 0, W, H) } hud(); drawStreakCine()
+        }
+
+        function drawStreakCine() {
+            if (!streakCine) return;
+            const p = Math.min(1, streakCine.t / 1.15);
+            const fade = Math.min(1, p * 8, (1 - p) * 5);
+            const bar = H * .055 * Math.min(1, p * 8);
+            g.save();
+            g.globalAlpha = Math.max(0, fade);
+            g.fillStyle = '#080806dd'; g.fillRect(0, 0, W, bar); g.fillRect(0, H - bar, W, bar);
+            g.strokeStyle = streakCine.c; g.lineWidth = 2;
+            g.beginPath(); g.moveTo(W * (1 - p), H * .5); g.lineTo(W * p, H * .5); g.stroke();
+            drawStreakAction(streakCine.id, streakCine.t, streakCine.c, fade);
+            const scale = 1 + Math.max(0, 1 - p * 5) * .24;
+            g.textAlign = 'center'; g.font = `bold ${Math.max(20, Math.min(42, W / 18)) * scale}px "Black Ops One",Impact,sans-serif`;
+            g.lineWidth = 5; g.strokeStyle = '#000'; g.strokeText(streakCine.n, W / 2, H * .5 - 8);
+            g.fillStyle = streakCine.c; g.fillText(streakCine.n, W / 2, H * .5 - 8);
+            g.font = '12px "Special Elite",monospace'; g.fillStyle = '#f3e9c6'; g.fillText('RACHA ACTIVADA', W / 2, H * .5 + 18);
+            g.restore();
+        }
+
+        function drawStreakAction(id, t, color, alpha) {
+            const bob = id == 'on' ? Math.max(0, Math.sin(t * 15)) * 14 : Math.sin(t * 8) * 3;
+            const scale = Math.min(.66, W / 480, H * .00125);
+            g.save(); g.translate(W / 2, H * .83 - bob); g.scale(scale, scale); g.globalAlpha = Math.max(0, alpha);
+            g.fillStyle = '#08080688'; g.beginPath(); g.ellipse(0, -72, 128, 150, 0, 0, TAU); g.fill();
+            g.strokeStyle = color; g.lineWidth = 3; g.beginPath(); g.arc(0, -76, 110 + Math.sin(t * 11) * 5, 0, TAU); g.stroke();
+            if (id == 'es') {
+                g.strokeStyle = '#70d9ff99'; g.lineWidth = 5; g.beginPath(); g.ellipse(0, -93, 105 + Math.sin(t * 10) * 6, 126, 0, 0, TAU); g.stroke();
+                g.strokeStyle = '#e9fbff88'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(0, -93, 91, 112, 0, 0, TAU); g.stroke();
+            } else if (id == 'on') {
+                g.strokeStyle = '#e5c95c'; g.lineWidth = 5; g.beginPath(); g.ellipse(0, -2, 35 + (t * 210) % 150, 10 + (t * 90) % 48, 0, 0, TAU); g.stroke();
+                g.strokeStyle = '#fff1aa'; g.lineWidth = 2; Ln(-115, -8, -60, -8, '#fff1aa', 2); Ln(60, -8, 115, -8, '#fff1aa', 2);
+            } else if (id == 'bo') {
+                const pulse = 1 + Math.sin(t * 14) * .12;
+                g.fillStyle = '#9ac43a'; g.beginPath(); g.arc(110, -190, 24 * pulse, 0, TAU); g.fill();
+                g.fillStyle = '#f3e9c6'; g.fillRect(106, -207, 8, 34); g.fillRect(97, -194, 26, 8);
+            } else if (id == 'fl') {
+                for (let i = 0; i < 10; i++) {
+                    const a = i / 10 * TAU + t * 2, r = 76 + Math.sin(t * 12 + i) * 8;
+                    Ln(65, -188, 65 + Math.cos(a) * r, -188 + Math.sin(a) * r, '#fff0a8', 2);
+                }
+                C(65, -188, 10 + Math.sin(t * 16) * 3, '#fff7b2');
+            } else if (id == 'mo') {
+                for (let i = 0; i < 5; i++) {
+                    const x = 70 + i * 19, y = -214 + (t * 160 + i * 34) % 145;
+                    Ln(x, y - 28, x - 5, y, '#f3e9c688', 2); C(x - 5, y, 4, '#e8c25a');
+                }
+            } else if (id == 'ko') {
+                kodaD(145 + Math.sin(t * 9) * 22, -85, 0, t * 9, .62, null);
+                g.strokeStyle = '#ff7460'; g.lineWidth = 3; g.beginPath(); g.arc(145, -85, 68 + Math.sin(t * 14) * 5, 0, TAU); g.stroke();
+            } else if (id == 'fr') {
+                for (let i = 0; i < 6; i++) {
+                    const y = -180 + i * 34, x = (t * 260 + i * 31) % 210 - 105;
+                    Ln(x, y, x + 36, y - 12, '#f3e9c6', 3); C(x + 36, y - 12, 3, '#fff');
+                }
+            } else if (id == 'ra') {
+                for (const side of [-1, 1]) {
+                    g.strokeStyle = '#79c45a'; g.lineWidth = 7; g.beginPath(); g.moveTo(side * 115, 8); g.quadraticCurveTo(side * 72, -45, side * (70 + Math.sin(t * 7) * 12), -136); g.stroke();
+                    Ln(side * 95, -35, side * 65, -54, '#a2dc68', 3); Ln(side * 80, -82, side * 111, -101, '#a2dc68', 3);
+                }
+            } else if (id == 'espo') {
+                for (let i = 0; i < 13; i++) {
+                    const a = i * 2.4, r = 48 + (i % 4) * 15, y = -102 + Math.sin(t * 4 + i) * 25;
+                    C(Math.cos(a + t * .7) * r, y, 3 + (i % 3), '#d9a3edaa');
+                }
+            }
+
+            milaF(0, 0, 1, T + t * 8, 0, id);
+            g.restore();
         }
 
         function hud() {
@@ -775,7 +1043,7 @@
             }
 
             if (laser) tx(S.touch ? 'LÁSER ACTIVO: toca a un enemigo para marcarlo' : 'LÁSER ACTIVO: clic sobre enemigo (Esc cancela)', W / 2, 36, '#ff5a4a', 16, 'center');
-            else if (hint > 0 && !S.touch) tx('WASD: mover · Shift: sprint · Espacio/Clic Der: voltereta · 1 2 3: rachas', W / 2, 36, '#c3b091', 14, 'center');
+            else if (hint > 0 && !S.touch) tx('WASD: mover · Shift: sprint · Espacio/Clic Der: voltereta · 1 2 3: rachas · P: pausa', W / 2, 36, '#c3b091', 14, 'center');
         }
 
         function drawMenu() {
@@ -785,12 +1053,22 @@
             for (let i = 0; i < 5; i++) { const y = (H * .25 + i * H * .12 + T * 60) % H; g.strokeStyle = '#ffffff14'; g.lineWidth = 2; g.beginPath(); g.moveTo((T * 300 + i * 400) % (W + 300) - 300, y); g.lineTo((T * 300 + i * 400) % (W + 300), y + Math.sin(T + i) * 10); g.stroke() }
             milaF(mob ? W / 2 : W * .3, mob ? H * .36 : H * .9, s, T); tx('¡A la orden!', mob ? W / 2 : W * .3, mob ? H * .38 : H * .95, '#c9a227', 16, 'center')
         }
-        let last = 0; function loop(ts) {
-            const dt = Math.min(.05, (ts - last) / 1000 || 0); last = ts; T += dt;
+        let last = 0, galleryTick = 0; function loop(ts) {
+            const dt = Math.min(.05, (ts - last) / 1000 || 0); last = ts; if (mode !== 'paused') T += dt;
             for (const p of pollen) { p.x += Math.sin(T + p.p) * 14 * dt + 10 * dt; p.y -= p.v * dt; if (p.y < -5) { p.y = H + 5; p.x = R() * W } if (p.x > W + 5) p.x = -5 }
-            if (mode == 'play') { update(dt); drawPlay() } else if (mode == 'cine') { cn.t += dt; if (cn.lk && cn.t > cn.sl[cn.i].dur) cineNext(1); if (mode == 'cine' && cn) drawCine() } else if (mode == 'over' || mode == 'intro') drawPlay(); else drawMenu(); requestAnimationFrame(loop)
+            if (mode == 'play') { update(dt); drawPlay() } else if (mode == 'paused') drawPlay(); else if (mode == 'cine') { cn.t += dt; if (cn.lk && cn.t > cn.sl[cn.i].dur) cineNext(1); if (mode == 'cine' && cn) drawCine() } else if (mode == 'over' || mode == 'intro') drawPlay(); else drawMenu();
+            if (M.style.display === 'flex' && M.querySelector('.sprite-art')) { galleryTick += dt; if (galleryTick >= .08) { galleryTick = 0; drawGallerySprites() } } else galleryTick = 0;
+            requestAnimationFrame(loop)
         }
-        const BO = [0, { n: 'Escarabajo Rinoceronte', t: 'b', k: 2.3, hp: 100, sp: 70, ab: 1, i: 'Un coloso blindado bloquea la cocina. Cuidado con sus embestidas.' }, { n: 'Reina Araña Lobo', t: 's', k: 2.2, hp: 140, sp: 95, ab: 3, i: 'Una araña gigante vigila el jardín y llama a su cría.' }, { n: 'Reina Hormiga Roja', t: 'a', k: 4.5, hp: 200, sp: 85, ab: 3, i: 'La reina de la colonia guarda la entrada de casa. Embiste y convoca a sus soldadas.' }];
+        const BO = [
+            0,
+            { n: 'Escarabajo Rinoceronte', t: 'b', k: 2.3, hp: 100, sp: 70, ab: 1, i: 'Un coloso blindado bloquea la cocina. Cuidado con sus embestidas.' },
+            { n: 'Reina Araña Lobo', t: 's', k: 2.2, hp: 140, sp: 95, ab: 3, i: 'Una araña gigante vigila el jardín y llama a su cría.' },
+            { n: 'Reina Hormiga Roja', t: 'a', k: 4.5, hp: 200, sp: 85, ab: 3, i: 'La reina de la colonia guarda la entrada de casa. Embiste y convoca a sus soldadas.' },
+            { n: 'Luciérnaga Centinela', t: 'f', k: 3.2, hp: 190, sp: 100, ab: 3, i: 'Una luciérnaga gigantesca convierte el cobertizo en su territorio.' },
+            { n: 'Gorgojo Acorazado', t: 'w', k: 3.1, hp: 230, sp: 62, ab: 1, i: 'El guardián del seto carga con su caparazón impenetrable.' },
+            { n: 'Mosquito Nocturno', t: 'm', k: 5.2, hp: 210, sp: 125, ab: 3, i: 'Un mosquito enorme zumba sobre la última puerta. ¡No dejes que te alcance!' }
+        ];
         const sc1 = () => Math.min(W / 260, H / 520);
         function boxD(x, y, s) { g.fillStyle = '#b98a52'; g.fillRect(x - 90 * s, y - 70 * s, 180 * s, 70 * s); g.fillStyle = '#9a6f3c'; g.fillRect(x - 90 * s, y - 70 * s, 180 * s, 10 * s); g.strokeStyle = '#6e4a22'; g.lineWidth = 3; g.strokeRect(x - 90 * s, y - 70 * s, 180 * s, 70 * s) }
         function miaD(x, y, s) { E(x, y + 150 * s, 115 * s, 95 * s, '#c0577a'); C(x, y, 72 * s, '#2e1c12'); E(x, y + 8 * s, 56 * s, 66 * s, '#f0c6a0'); g.fillStyle = '#2e1c12'; g.beginPath(); g.ellipse(x, y - 28 * s, 62 * s, 34 * s, 0, Math.PI, 0); g.fill(); E(x - 22 * s, y, 6 * s, 8 * s, '#2a1a12'); E(x + 22 * s, y, 6 * s, 8 * s, '#2a1a12'); E(x - 34 * s, y + 24 * s, 9 * s, 5 * s, '#f08a8a'); E(x + 34 * s, y + 24 * s, 9 * s, 5 * s, '#f08a8a'); g.strokeStyle = '#a5423c'; g.lineWidth = 4 * s; g.beginPath(); g.arc(x, y + 20 * s, 16 * s, .2, Math.PI - .2); g.stroke() }
@@ -798,7 +1076,7 @@
         const PRO = [{ s: 'Era una noche tranquila. Mila dormía en su caja de cartón, en el cuarto de Mia.', d: t => { milaF(W / 2, H * .62, sc1(), t, 2); boxD(W / 2, H * .64, sc1() * 1.3) } }, { s: 'Pero la tapa de la caja quedó entreabierta, y la curiosidad pudo más que el sueño.', d: t => { milaF(W / 2 + Math.min(t, 3) * 60, H * .64, sc1(), t, 1); boxD(W / 2 - 60, H * .66, sc1() * 1.3) } }, { s: 'Mila salió a explorar... y ahora no sabe cómo volver a casa.', d: t => { milaF(W / 2, H * .66, sc1(), t, 2); tx('?', W * .62, H * .4 + Math.sin(t * 3) * 8, '#c9a227', 90, 'center') } }];
         const END = [{ s: 'Tras una larga travesía, Mila vio por fin el borde de su caja de cartón.', d: t => { boxD(W * .65, H * .7, sc1() * 1.2); milaF(W * .3 + Math.min(t, 3) * 60, H * .7, sc1(), t, 1) } }, { s: 'Mia: “¡Mila! ¡Estabas aquí!” La levantó con las dos manos y la abrazó fuerte.', d: t => { miaD(W / 2, H * .38, Math.min(W / 700, H / 800) * 2.2); milaF(W / 2, H * .9, sc1() * .8, t, 2) } }, { s: 'Desde la repisa, Koda ronroneó. Mila, la valiente, estaba otra vez en casa.', d: t => { kodaD(W * .3, H * .55, .3, t * 4, 2.4, null); milaF(W * .7, H * .8, sc1(), t, 2) } }];
         function wrap(s, x, y, w, lh) { let l = ''; for (const wd of s.split(' ')) { if (g.measureText(l + wd).width > w) { g.fillText(l, x, y); y += lh; l = '' } l += wd + ' ' } g.fillText(l, x, y) }
-        function cine(sl, cb, lk) { cn = { sl, i: 0, t: 0, cb, lk }; mode = 'cine'; md = false; cl(); MOB_UI.style.display = 'none'; cv.style.cursor = 'pointer' }
+        function cine(sl, cb, lk) { cn = { sl, i: 0, t: 0, cb, lk }; mode = 'cine'; md = false; cl(); MOB_UI.style.display = 'none'; PAUSE_BUTTON.style.display = 'none'; cv.style.cursor = 'pointer' }
         function cineNext(f) { if (cn.lk && !f) return; snd('click'); cn.i++; cn.t = 0; if (cn.i >= cn.sl.length) { const cb = cn.cb; cn = null; cb() } }
         function drawCine() { const s = cn.sl[cn.i], bh = H * .2; g.drawImage(bg, 0, 0); g.fillStyle = '#0007'; g.fillRect(0, 0, W, H); s.d(cn.t); g.fillStyle = '#000'; g.fillRect(0, 0, W, bh * .6); g.fillRect(0, H - bh, W, bh); g.fillStyle = '#f3e9c6'; g.font = Math.max(14, Math.min(22, W / 38)) + 'px "Special Elite",monospace'; g.textAlign = 'center'; wrap(s.s.slice(0, cn.t * 40 | 0), W / 2, H - bh + 34, W * .84, 28); if (!cn.lk) tx('Clic o Toca para continuar', W - 16, H - 10, '#c3b09199', 12, 'right') }
         function vsD(b, t) {
@@ -809,7 +1087,7 @@
             [W * .17, W * .35].forEach((x, i) => { const d = i ? -1 : 1; E(x, ey, r, r * 1.15 * bk, '#0a0a0a'); C(x - r * .3, ey - r * .35, r * .28, '#fff'); Ln(x - d * r * 1.1, ey - r * 1.6, x + d * r * 1.1, ey - r, '#2b1a10', 9) });
             tx('MILA', W * .22, y1 - 16, '#f3e9c6', Math.max(20, W / 30), 'center'); g.restore();
             g.save(); g.translate((1 - e) * W * .6, 0); g.fillStyle = '#2a1410'; g.beginPath(); g.moveTo(m + sk + 14, y0); g.lineTo(W, y0); g.lineTo(W, y1); g.lineTo(m - sk + 14, y1); g.closePath(); g.fill(); g.clip();
-            const col = { b: '#ffb81c', s: '#ff2a2a', a: '#ff6a1a' }[b.t]; g.shadowColor = col; g.shadowBlur = 35;[W * .68, W * .86].forEach(x => { E(x, ey, r * 1.2, r * .8 * bk, col); E(x, ey, r * .2, r * .7 * bk, '#000') });
+            const col = { a: '#ff6a1a', b: '#ffb81c', s: '#ff2a2a', m: '#b5e8ff', w: '#c99453', f: '#e6ff62' }[b.t]; g.shadowColor = col; g.shadowBlur = 35;[W * .68, W * .86].forEach(x => { E(x, ey, r * 1.2, r * .8 * bk, col); E(x, ey, r * .2, r * .7 * bk, '#000') });
             if (b.t == 's') [W * .72, W * .82, W * .7, W * .84].forEach((x, i) => E(x, ey - (i < 2 ? r * 1.5 : r * 1.9), r * .3, r * .3, col));
             g.shadowBlur = 0; Ln(W * .6, ey - r * 1.6, W * .74, ey - r, '#000', 10); Ln(W * .94, ey - r * 1.6, W * .8, ey - r, '#000', 10); tx(b.n.toUpperCase(), W * .78, y1 - 16, col, Math.max(18, W / 38), 'center'); g.restore();
             if (t > .7) { const z = 1 + Math.max(0, 1 - (t - .7) * 5) * .9; g.font = (r * 2.6 * z) + 'px "Black Ops One",Impact,sans-serif'; g.textAlign = 'center'; g.lineWidth = 10; g.strokeStyle = '#000'; g.strokeText('VS', m, ey + r); g.fillStyle = '#c9a227'; g.fillText('VS', m, ey + r) }
@@ -823,7 +1101,7 @@
             SKP.forEach((o, i) => o.forEach((k, j) => mkb(EQ[i] == j, (i + 1) + ' · ' + k.n + ' (' + k.c + ' pts)<br><small>' + k.d + '</small>', () => { EQ[i] = j; eq() }, sb)))
         }
         function fin() { mode = 'intro'; cv.style.cursor = 'default'; modal(`<h2>¡Hogar, dulce hogar!</h2><p>Puntos finales: <b>${score}</b></p><button class="b" onclick="toMenu()">MENÚ</button>`) }
-        function intro() { const c = CH[ch]; scene(); ammo = Math.max(ammo, 50); bs = false; pk = []; en = []; bl = []; sd = []; kd = []; ex = []; tt = []; pt = []; P.x = W / 2; P.y = H / 2; kills = 0; time = 0; spT = 1.5; done = false; laser = false; radT = 0; mode = 'intro'; cv.style.cursor = 'default'; modal(`<h2>${c.n}</h2><p>${c.i}</p><p><i>Objetivo: abatir ${c.g} insectos${c.bo ? ' y vencer al jefe' : ''}.</i></p><button class="b" onclick="go()">¡ADELANTE!</button>`) }
+        function intro() { const c = CH[ch]; scene(); ammo = Math.max(ammo, 50); bs = false; pk = []; en = []; bl = []; sd = []; kd = []; ex = []; tt = []; pt = []; P.x = W / 2; P.y = H / 2; kills = 0; time = 0; spT = 1.5; done = false; laser = false; streakCine = null; sporeT = 0; sporeTick = 0; radT = 0; mode = 'intro'; PAUSE_BUTTON.style.display = 'none'; cv.style.cursor = 'default'; modal(`<h2>${c.n}</h2><p>${c.i}</p><p><i>Objetivo: abatir ${c.g} insectos${c.bo ? ' y vencer al jefe' : ''}.</i></p><button class="b" onclick="go()">¡ADELANTE!</button>`) }
         function go() { au(); snd('click'); cl(); hint = 7; mode = 'play'; syncControlMode(); }
         function retry() { P.hp = 100; P.st = 100; P.inv = 0; sp = 0; intro() }
         function nextCh() { ch++; P.hp = Math.min(100, P.hp + 40); intro() }
@@ -832,7 +1110,64 @@
         /* ---------- MODALES ---------- */
         function modal(h) { M.innerHTML = '<div class="card">' + h + '</div>'; M.style.display = 'flex' }
         function cl() { M.style.display = 'none' }
-        function story() { au(); snd('click'); modal(`<h2>Historia</h2><p>Mila es la ratita de Mia: pelaje café grisáceo, panza blanca y orejas rosadas. Una noche empujó la puerta de su caja de cartón para explorar, y esa curiosidad la llevó muy lejos.</p><p>Ahora la casa y el jardín son una zona de guerra de insectos, y Mila no sabe cómo volver. Con un casco olvidado, una gabardina de trapo y agujas convertidas en dardos, debe cruzar cinco capítulos o resistir las oleadas infinitas.</p><button class="b" onclick="cl()">Volver</button>`) }
+        function drawGallerySprites() {
+            const gameContext = g;
+            try {
+                for (const canvas of M.querySelectorAll('.sprite-art')) {
+                    const context = canvas.getContext('2d');
+                    if (!context) continue;
+                    g = context;
+                    const w = canvas.width, h = canvas.height, id = canvas.dataset.sprite;
+                    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.shadowBlur = 0;
+                    g.clearRect(0, 0, w, h);
+                    const bg = g.createLinearGradient(0, 0, 0, h);
+                    bg.addColorStop(0, '#34402d'); bg.addColorStop(1, '#171c17');
+                    g.fillStyle = bg; g.fillRect(0, 0, w, h);
+                    g.fillStyle = '#22291f'; g.fillRect(0, h * .76, w, h * .24);
+                    g.strokeStyle = '#c9a22755'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, h * .76); g.lineTo(w, h * .76); g.stroke();
+
+                    g.save(); g.translate(w / 2, h / 2);
+                    if (id === 'mila') {
+                        g.scale(2.4, 2.4); milaT(0, 0, 0, T * 2.4);
+                    } else if (id === 'koda') {
+                        g.scale(.68, .68); kodaD(0, 0, 0, T * 3, 1.9, null);
+                    } else if (id.startsWith('enemy-')) {
+                        const type = id.slice(6);
+                        g.scale(2.2, 2.2);
+                        drawBug({ t: type, r: ET[type].r, k: 1, ph: T * 3, stun: 0, rg: 1, fl: 0 }, 0, 0, 0);
+                    } else if (id.startsWith('boss-')) {
+                        const boss = BO[Number(id.slice(5))];
+                        g.scale(Math.min(1.25, 150 / (34 * boss.k)), Math.min(1.25, 150 / (34 * boss.k)));
+                        drawBug({ t: boss.t, r: ET[boss.t].r * boss.k, k: boss.k, ph: T * 3, stun: 0, rg: 1, fl: 0 }, 0, 0, 0);
+                    }
+                    g.restore();
+                }
+            } finally {
+                g = gameContext;
+            }
+        }
+        function artGallery() {
+            au(); snd('click');
+            const card = (name, id, type) => `<figure class="art-figure"><canvas class="sprite-art" width="320" height="180" data-sprite="${id}" role="img" aria-label="${name}"></canvas><figcaption><strong>${name}</strong><br>${type}</figcaption></figure>`;
+            const regulars = Object.entries(EN).map(([id, name]) => card(name, 'enemy-' + id, 'Enemigo')).join('');
+            const bosses = BO.slice(1).map((boss, i) => card(boss.n, 'boss-' + (i + 1), 'Jefe')).join('');
+            modal(`<h2>Arte del videojuego</h2>
+            <p>Personajes y enemigos del juego.</p>
+            <div class="art-gallery">
+                <h3>Personajes</h3>
+                ${card('Mila', 'mila', 'Protagonista')}
+                ${card('Koda', 'koda', 'Aliado')}
+                <h3>Enemigos</h3>
+                ${regulars}
+                <h3>Jefes</h3>
+                ${bosses}
+            </div>
+            <a class="b art-folder-link" href="./imagenes/" target="_blank" rel="noopener">ABRIR CARPETA DE IMÁGENES</a>
+            <button class="b" onclick="cl()">Volver</button>`);
+            M.querySelector('.card').classList.add('art-card');
+            drawGallerySprites();
+        }
+        function story() { au(); snd('click'); modal(`<h2>Historia</h2><p>Mila es la ratita de Mia: su compañera de todas las noches. Una noche empujó la puerta de su cajita de cartón para explorar, y esa curiosidad la llevó muy lejos.</p><p>Ahora la casa y el jardín son tierra de nadie, y Mila no sabe cómo volver con quien ama. Con un casco olvidado, una gabardina de trapo y agujas como armas, debe hacer todo lo necesario para volver con Mia.</p><button class="b" onclick="cl()">Volver</button>`) }
         function opts() {
             au(); modal(`<h2>Opciones</h2>
             <label>Volumen de efectos: <b id="vv">${Math.round(S.vol * 100)}%</b><input id="vl" type="range" min="0" max="100" value="${S.vol * 100}"></label>
@@ -855,25 +1190,25 @@
                 tcb.appendChild(b);
             });
         }
-        function cred() { au(); snd('click'); modal(`<h2>Créditos</h2><p style="text-align:center">Para <b>Mila</b> y <b>Koda</b>,<br>pequeños guardianes de nuestro jardín.<br>Gracias por cada día a su lado.</p><p style="text-align:center">Arte, código y sonido: hechos a mano con Canvas 2D y Web Audio.</p><button class="b" onclick="cl()">Volver</button>`) }
+        function cred() { au(); snd('click'); modal(`<h2>Créditos</h2><p style="text-align:center">Para <b>Mila</b>, <b>Kodita</b> y <b>Mia</b>,<br>quienes me motivan a seguir adelante.<br>Gracias por ser parte de mi vida y hacerme feliz haciendo lo que tanto amo.</p><p style="text-align:center">Arte: Strawberrykoo. Dev: Daaaaan.</p><button class="b" onclick="cl()">Volver</button>`) }
 
-        /* ---------- ENTRADA TECLADO Y RATÓN ---------- */
         addEventListener('keydown', e => {
             keys[e.code] = 1;
             if (S.ctrlMode === 'auto' && S.touch) { S.touch = false; syncControlMode(); }
             if (mode == 'cine') { if (e.code == 'Space' || e.code == 'Enter') cineNext(); if (e.code == 'Escape' && !cn.lk) { cn.i = cn.sl.length - 1; cineNext() } return }
+            if (mode == 'paused') { if (e.code == 'Escape' || e.code == 'KeyP') resumeGame(); return }
             if (mode != 'play') return;
+            if (e.code == 'KeyP') { pauseGame(); return }
             if (e.code == 'Space') { e.preventDefault(); triggerDodge(); }
             if (e.code == 'Digit1') useSk(0);
             if (e.code == 'Digit2') useSk(1);
             if (e.code == 'Digit3') useSk(2);
-            if (e.code == 'Escape') laser = false;
+            if (e.code == 'Escape') { e.preventDefault(); if (laser) laser = false; else pauseGame(); return }
             if (e.code.startsWith('Arrow')) e.preventDefault()
         });
         addEventListener('keyup', e => keys[e.code] = 0);
         addEventListener('blur', () => { keys = {}; md = false; mobSprint = false });
 
-        // Al mover el ratón real en PC, cambia automáticamente a controles de PC y reactiva la mira
         addEventListener('pointermove', e => {
             if (e.pointerType === 'mouse') {
                 mx = e.clientX;
@@ -913,7 +1248,6 @@
         addEventListener('mouseup', () => md = false);
         cv.addEventListener('contextmenu', e => e.preventDefault());
 
-        /* ---------- ENTRADA TÁCTIL MÓVIL ---------- */
         function setupJoystick(zoneId, knobId, joyObj) {
             const zone = document.getElementById(zoneId), knob = document.getElementById(knobId);
             const maxR = 44;
