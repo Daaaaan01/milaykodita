@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#111827">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="AperturApp">
+  <meta name="format-detection" content="telephone=no">
+  <title>Control de aperturas</title>
+  <link rel="stylesheet" href="style.css?v=9">
+</head>
+<body>
+  <main class="app">
+    <header class="header">
+      <div>
+        <h1>AperturApp</h1>
+        
+      </div>
+      <div class="header-actions">
+        <button id="lockBtn" class="icon-btn lock-btn" type="button" aria-pressed="false" title="Bloquear el carrito para no perder cambios">🔓 Bloquear</button>
+        <button id="todayBtn" class="icon-btn" title="Usar fecha de hoy">Hoy</button>
+      </div>
+    </header>
+
+    <nav class="tabs" aria-label="Secciones">
+      <button class="tab active" data-tab="fechados">Fechados</button>
+      <button class="tab" data-tab="usuarios">Usuarios</button>
+      <button class="tab" data-tab="carrito">Carrito</button>
+    </nav>
+
+    <section id="fechadosTab" class="tab-panel">
+      <section class="card opening-card">
+        <div class="section-title">
+          <div>
+            <h2>Nueva apertura</h2>
+            <p>Selecciona la fecha en la que abriste el producto.</p>
+          </div>
+        </div>
+
+        <label for="openingDate">Fecha de apertura</label>
+        <input id="openingDate" type="date">
+        <label for="openingTime" class="time-label">Hora de apertura</label>
+        <input id="openingTime" type="time">
+
+        <div class="quick-actions">
+          <button class="secondary-btn" data-offset="0">Hoy</button>
+          <button class="secondary-btn" data-offset="-1">Ayer</button>
+          <button class="secondary-btn" data-offset="1">Mañana</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="section-title">
+          <div>
+            <h2>Ingrediente</h2>
+            <p>Busca o selecciona el producto que abriste.</p>
+          </div>
+        </div>
+
+        <div class="search-wrap">
+          <span>⌕</span>
+          <input id="searchInput" type="search" placeholder="Buscar ingrediente..." autocomplete="off">
+        </div>
+
+        <div id="ingredientList" class="ingredient-list"></div>
+        <p id="emptyState" class="empty hidden">No encontramos ese ingrediente.</p>
+      </section>
+
+      <section id="resultCard" class="card result-card hidden">
+        <div class="result-header">
+          <div>
+            <p class="eyebrow">RESULTADO</p>
+            <h2 id="selectedName">Pepperoni</h2>
+          </div>
+          <span id="statusBadge" class="badge">LISTO</span>
+        </div>
+
+        <div id="fechadoLabels" class="fechado-labels"></div>
+
+        <div class="info-row">
+          <div>
+            <span>Vida en cooler</span>
+            <strong id="coolerLife">—</strong>
+          </div>
+          <div>
+            <span>Vida en uso</span>
+            <strong id="useLife">—</strong>
+          </div>
+        </div>
+
+        <button id="clearBtn" class="danger-btn">Limpiar selección</button>
+      </section>
+
+    </section>
+
+    <section id="usuariosTab" class="tab-panel hidden">
+      <section class="card">
+        <div class="section-title">
+          <div>
+            <h2>Nuevo usuario</h2>
+            <p>Crea al usuario y marca los días de la semana en que abre.</p>
+          </div>
+        </div>
+        <label for="userName">Nombre</label>
+        <input id="userName" type="text" class="text-input" placeholder="Ej. Juan" autocomplete="off" maxlength="40">
+        <label class="days-label">Días de apertura</label>
+        <div id="newUserDays" class="day-chips"></div>
+        <label class="days-label">Color</label>
+        <div id="newUserColors" class="color-swatches"></div>
+        <button id="addUserBtn" class="primary-btn" type="button">Agregar usuario</button>
+      </section>
+
+      <section class="card">
+        <div class="section-title">
+          <div>
+            <h2>Quién abre cada día</h2>
+            <p>Vista semanal según los días asignados.</p>
+          </div>
+        </div>
+        <div id="weekOverview" class="week-overview"></div>
+      </section>
+
+      <section class="card">
+        <div class="section-title">
+          <h2>Usuarios</h2>
+        </div>
+        <div id="userList" class="user-list"></div>
+        <p id="noUsers" class="empty hidden">Todavía no hay usuarios.</p>
+      </section>
+
+      <section id="userDetail" class="card user-detail hidden"></section>
+    </section>
+
+    <section id="carritoTab" class="tab-panel hidden">
+      <div id="lockNote" class="lock-note hidden">🔒 Bloqueado: solo se muestran las etiquetas. Toca “Bloqueado” arriba para volver a editar.</div>
+      <section class="card cart-users-card">
+        <div class="section-title">
+          <div>
+            <h2>Carrito por usuario</h2>
+            <p id="cartHint"></p>
+          </div>
+        </div>
+        <div id="cartUserChips" class="user-chips"></div>
+      </section>
+      <div id="cartPanels" class="cart-panels"></div>
+    </section>
+
+    <footer>
+  
+    </footer>
+  </main>
+  <script src="script.js?v=9"></script>
+</body>
+</html>
