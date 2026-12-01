@@ -105,14 +105,33 @@
             outline-offset: 2px
         }
 
-        #pause-button {
+        #game-actions {
             position: fixed;
             top: max(14px, env(safe-area-inset-top, 0px));
             left: 14px;
             z-index: 12;
             display: none;
+            align-items: center;
+            gap: 8px;
+        }
+
+        #pause-button, #game-fullscreen-button {
             padding: 8px 12px;
             font-size: 14px;
+        }
+
+        #game-fullscreen-button { display: none; }
+
+        #fullscreen-status {
+            position: fixed;
+            top: 62px;
+            left: 14px;
+            z-index: 12;
+            display: none;
+            padding: 6px 9px;
+            color: #fff;
+            background: #000c;
+            pointer-events: none;
         }
 
         #modal {
@@ -354,13 +373,19 @@
         </div>
     </div>
 
-    <button id="pause-button" class="b" type="button" onclick="pauseGame()" aria-label="Pausar juego">Ⅱ PAUSA</button>
+    <div id="game-actions">
+        <button id="pause-button" class="b" type="button" onclick="pauseGame()" aria-label="Pausar juego">Ⅱ PAUSA</button>
+        <button id="game-fullscreen-button" class="b" type="button" onclick="toggleGameFullscreen()" aria-label="Activar pantalla completa" title="Pantalla completa" aria-pressed="false">⛶</button>
+    </div>
+    <div id="fullscreen-status" role="status" aria-live="polite"></div>
     <div id="modal"></div>
     <script>
         const cv = document.getElementById('c'), M = document.getElementById('modal'), UI = document.getElementById('ui');
         let g = cv.getContext('2d');
         const MOB_UI = document.getElementById('mob-controls');
-        const PAUSE_BUTTON = document.getElementById('pause-button');
+        const GAME_ACTIONS = document.getElementById('game-actions');
+        const FULLSCREEN_BUTTON = document.getElementById('game-fullscreen-button');
+        const FULLSCREEN_STATUS = document.getElementById('fullscreen-status');
         const R = Math.random, TAU = Math.PI * 2, rr = (a, b) => a + R() * (b - a);
 
         // Detección precisa de dispositivo móvil vs PC (evita falsos positivos en laptops táctiles)
@@ -379,13 +404,56 @@
 
             if (mode === 'play') {
                 MOB_UI.style.display = S.touch ? 'block' : 'none';
-                PAUSE_BUTTON.style.display = 'block';
+                GAME_ACTIONS.style.display = 'flex';
+                FULLSCREEN_BUTTON.style.display = isMobileDevice() ? 'block' : 'none';
                 cv.style.cursor = S.touch ? 'default' : 'crosshair';
             } else {
                 MOB_UI.style.display = 'none';
-                PAUSE_BUTTON.style.display = 'none';
+                GAME_ACTIONS.style.display = 'none';
             }
         }
+
+        let fullscreenStatusTimer = 0;
+        function isGameFullscreen() { return Boolean(document.fullscreenElement || document.webkitFullscreenElement) }
+        function updateGameFullscreenButton() {
+            const active = isGameFullscreen();
+            FULLSCREEN_BUTTON.textContent = active ? '×' : '⛶';
+            FULLSCREEN_BUTTON.setAttribute('aria-label', active ? 'Salir de pantalla completa' : 'Activar pantalla completa');
+            FULLSCREEN_BUTTON.title = active ? 'Salir de pantalla completa' : 'Pantalla completa';
+            FULLSCREEN_BUTTON.setAttribute('aria-pressed', String(active));
+        }
+        function showFullscreenStatus(message) {
+            FULLSCREEN_STATUS.textContent = message;
+            FULLSCREEN_STATUS.style.display = 'block';
+            window.clearTimeout(fullscreenStatusTimer);
+            fullscreenStatusTimer = window.setTimeout(() => { FULLSCREEN_STATUS.style.display = 'none' }, 3200);
+        }
+        async function toggleGameFullscreen() {
+            try {
+                if (isGameFullscreen()) {
+                    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+                    if (!exit) {
+                        showFullscreenStatus('Este navegador no permite salir del modo pantalla completa.');
+                        return;
+                    }
+                    await exit.call(document);
+                } else {
+                    const root = document.documentElement;
+                    const enter = root.requestFullscreen || root.webkitRequestFullscreen;
+                    if (!enter) {
+                        showFullscreenStatus('Este navegador no admite pantalla completa.');
+                        return;
+                    }
+                    await enter.call(root);
+                }
+                updateGameFullscreenButton();
+                FULLSCREEN_STATUS.style.display = 'none';
+            } catch (error) {
+                showFullscreenStatus('No se pudo cambiar a pantalla completa en este navegador.');
+            }
+        }
+        document.addEventListener('fullscreenchange', updateGameFullscreenButton);
+        document.addEventListener('webkitfullscreenchange', updateGameFullscreenButton);
 
         const DF = [{ n: 'Recluta', sp: .8, hp: .8, sr: 1.3, dm: .7 }, { n: 'Veterano', sp: 1, hp: 1, sr: 1, dm: 1 }, { n: 'Pesadilla', sp: 1.25, hp: 1.4, sr: .65, dm: 1.4 }];
         const ET = {
@@ -718,7 +786,7 @@
         }
         function hurt(d) { if (P.inv > 0 || P.dash > 0) return; P.hp -= d * DF[S.df].dm; P.inv = .6; shake = 8; flash = .25; snd('hurt'); if (P.hp <= 0) over() }
         function over() {
-            mode = 'over'; cv.style.cursor = 'default'; laser = false; MOB_UI.style.display = 'none'; PAUSE_BUTTON.style.display = 'none';
+            mode = 'over'; cv.style.cursor = 'default'; laser = false; MOB_UI.style.display = 'none'; GAME_ACTIONS.style.display = 'none';
             if (gameType === 'endless') {
                 modal(`<h2>Fin de la resistencia</h2><p>Oleada alcanzada: <b>${wave}</b><br>Puntos totales: <b>${score}</b><br>Bajas totales: <b>${kills}</b><br>Tiempo sobrevivido: <b>${time | 0} s</b></p><button class="b" onclick="start('endless')">REINTENTAR INFINITO</button><button class="b" onclick="toMenu()">MENÚ</button>`);
             } else {
@@ -728,14 +796,14 @@
         function pauseGame() {
             if (mode !== 'play') return;
             mode = 'paused'; laser = false; keys = {}; md = false; mobSprint = false;
-            MOB_UI.style.display = 'none'; PAUSE_BUTTON.style.display = 'none'; cv.style.cursor = 'default';
+            MOB_UI.style.display = 'none'; GAME_ACTIONS.style.display = 'none'; cv.style.cursor = 'default';
             modal(`<h2>Pausa</h2><p>El juego está detenido.</p><button class="b" onclick="resumeGame()">CONTINUAR</button><button class="b" onclick="toMenu()">SALIR AL MENÚ</button>`);
         }
         function resumeGame() {
             if (mode !== 'paused') return;
             cl(); mode = 'play'; syncControlMode();
         }
-        function toMenu() { cl(); mode = 'menu'; UI.style.display = 'flex'; MOB_UI.style.display = 'none'; PAUSE_BUTTON.style.display = 'none'; cv.style.cursor = 'default' }
+        function toMenu() { cl(); mode = 'menu'; UI.style.display = 'flex'; MOB_UI.style.display = 'none'; GAME_ACTIONS.style.display = 'none'; cv.style.cursor = 'default' }
 
         function update(dt) {
             time += dt; fw = Math.max(0, fw - dt); frT -= dt; hint -= dt;
@@ -1076,7 +1144,7 @@
         const PRO = [{ s: 'Era una noche tranquila. Mila dormía en su caja de cartón, en el cuarto de Mia.', d: t => { milaF(W / 2, H * .62, sc1(), t, 2); boxD(W / 2, H * .64, sc1() * 1.3) } }, { s: 'Pero la tapa de la caja quedó entreabierta, y la curiosidad pudo más que el sueño.', d: t => { milaF(W / 2 + Math.min(t, 3) * 60, H * .64, sc1(), t, 1); boxD(W / 2 - 60, H * .66, sc1() * 1.3) } }, { s: 'Mila salió a explorar... y ahora no sabe cómo volver a casa.', d: t => { milaF(W / 2, H * .66, sc1(), t, 2); tx('?', W * .62, H * .4 + Math.sin(t * 3) * 8, '#c9a227', 90, 'center') } }];
         const END = [{ s: 'Tras una larga travesía, Mila vio por fin el borde de su caja de cartón.', d: t => { boxD(W * .65, H * .7, sc1() * 1.2); milaF(W * .3 + Math.min(t, 3) * 60, H * .7, sc1(), t, 1) } }, { s: 'Mia: “¡Mila! ¡Estabas aquí!” La levantó con las dos manos y la abrazó fuerte.', d: t => { miaD(W / 2, H * .38, Math.min(W / 700, H / 800) * 2.2); milaF(W / 2, H * .9, sc1() * .8, t, 2) } }, { s: 'Desde la repisa, Koda ronroneó. Mila, la valiente, estaba otra vez en casa.', d: t => { kodaD(W * .3, H * .55, .3, t * 4, 2.4, null); milaF(W * .7, H * .8, sc1(), t, 2) } }];
         function wrap(s, x, y, w, lh) { let l = ''; for (const wd of s.split(' ')) { if (g.measureText(l + wd).width > w) { g.fillText(l, x, y); y += lh; l = '' } l += wd + ' ' } g.fillText(l, x, y) }
-        function cine(sl, cb, lk) { cn = { sl, i: 0, t: 0, cb, lk }; mode = 'cine'; md = false; cl(); MOB_UI.style.display = 'none'; PAUSE_BUTTON.style.display = 'none'; cv.style.cursor = 'pointer' }
+        function cine(sl, cb, lk) { cn = { sl, i: 0, t: 0, cb, lk }; mode = 'cine'; md = false; cl(); MOB_UI.style.display = 'none'; GAME_ACTIONS.style.display = 'none'; cv.style.cursor = 'pointer' }
         function cineNext(f) { if (cn.lk && !f) return; snd('click'); cn.i++; cn.t = 0; if (cn.i >= cn.sl.length) { const cb = cn.cb; cn = null; cb() } }
         function drawCine() { const s = cn.sl[cn.i], bh = H * .2; g.drawImage(bg, 0, 0); g.fillStyle = '#0007'; g.fillRect(0, 0, W, H); s.d(cn.t); g.fillStyle = '#000'; g.fillRect(0, 0, W, bh * .6); g.fillRect(0, H - bh, W, bh); g.fillStyle = '#f3e9c6'; g.font = Math.max(14, Math.min(22, W / 38)) + 'px "Special Elite",monospace'; g.textAlign = 'center'; wrap(s.s.slice(0, cn.t * 40 | 0), W / 2, H - bh + 34, W * .84, 28); if (!cn.lk) tx('Clic o Toca para continuar', W - 16, H - 10, '#c3b09199', 12, 'right') }
         function vsD(b, t) {
@@ -1101,7 +1169,7 @@
             SKP.forEach((o, i) => o.forEach((k, j) => mkb(EQ[i] == j, (i + 1) + ' · ' + k.n + ' (' + k.c + ' pts)<br><small>' + k.d + '</small>', () => { EQ[i] = j; eq() }, sb)))
         }
         function fin() { mode = 'intro'; cv.style.cursor = 'default'; modal(`<h2>¡Hogar, dulce hogar!</h2><p>Puntos finales: <b>${score}</b></p><button class="b" onclick="toMenu()">MENÚ</button>`) }
-        function intro() { const c = CH[ch]; scene(); ammo = Math.max(ammo, 50); bs = false; pk = []; en = []; bl = []; sd = []; kd = []; ex = []; tt = []; pt = []; P.x = W / 2; P.y = H / 2; kills = 0; time = 0; spT = 1.5; done = false; laser = false; streakCine = null; sporeT = 0; sporeTick = 0; radT = 0; mode = 'intro'; PAUSE_BUTTON.style.display = 'none'; cv.style.cursor = 'default'; modal(`<h2>${c.n}</h2><p>${c.i}</p><p><i>Objetivo: abatir ${c.g} insectos${c.bo ? ' y vencer al jefe' : ''}.</i></p><button class="b" onclick="go()">¡ADELANTE!</button>`) }
+        function intro() { const c = CH[ch]; scene(); ammo = Math.max(ammo, 50); bs = false; pk = []; en = []; bl = []; sd = []; kd = []; ex = []; tt = []; pt = []; P.x = W / 2; P.y = H / 2; kills = 0; time = 0; spT = 1.5; done = false; laser = false; streakCine = null; sporeT = 0; sporeTick = 0; radT = 0; mode = 'intro'; GAME_ACTIONS.style.display = 'none'; cv.style.cursor = 'default'; modal(`<h2>${c.n}</h2><p>${c.i}</p><p><i>Objetivo: abatir ${c.g} insectos${c.bo ? ' y vencer al jefe' : ''}.</i></p><button class="b" onclick="go()">¡ADELANTE!</button>`) }
         function go() { au(); snd('click'); cl(); hint = 7; mode = 'play'; syncControlMode(); }
         function retry() { P.hp = 100; P.st = 100; P.inv = 0; sp = 0; intro() }
         function nextCh() { ch++; P.hp = Math.min(100, P.hp + 40); intro() }
