@@ -359,7 +359,6 @@
             <button class="b" onclick="locker()">LOCKER</button>
             <button class="b" onclick="opts()">OPCIONES</button>
             <button class="b" onclick="cred()">CRÉDITOS</button>
-            <button class="b" type="button" onclick="devFinishStory()">DEV: FINAL DE HISTORIA</button>
         </div>
     </div>
 
@@ -1997,11 +1996,6 @@
             modal(`<h2>¡Hogar, dulce hogar!</h2><p>Puntos finales: <b>${score}</b></p>${creditMarkup()}<p id="ending-music-status" role="status" aria-live="polite">${endingMusicStatus}</p><button id="ending-skip-button" class="b" style="display:${endingSkipReady ? 'inline-block' : 'none'}" onclick="skipEndingMusic()">OMITIR CANCIÓN</button><button class="b" onclick="toMenu()">MENÚ</button>`);
         }
         function startEndingCinematic() { cine(END, fin); playEndingMusic() }
-        function devFinishStory() {
-            start('story');
-            ch = CH.length - 1;
-            startEndingCinematic();
-        }
         function intro() { const c = CH[ch]; dungeon = createDungeon(); scene(); ammo = Math.max(ammo, 50); bs = false; pk = []; en = []; bl = []; sd = []; kd = []; ex = []; tt = []; pt = []; P.x = W / 2; P.y = H / 2; kills = 0; time = 0; spT = 1.5; done = false; laser = false; streakCine = null; sporeT = 0; sporeTick = 0; radT = 0; mode = 'intro'; GAME_ACTIONS.style.display = 'none'; cv.style.cursor = 'default'; modal(`<h2>${c.n}</h2><p>${c.i}</p><p><i>Explora ${dungeon.rooms.length} salas conectadas. Despeja cada sala para abrir sus puertas, busca las reliquias y derrota al jefe para avanzar.</i></p><button class="b" onclick="go()">¡ADELANTE!</button>`) }
         function go() { au(); snd('click'); cl(); hint = 7; mode = 'play'; syncControlMode(); if (gameType === 'story' && dungeon) enterDungeonRoom(dungeon.current, null); }
         function retry() { P.hp = 100; P.st = 100; P.armorT = 0; sp = 0; intro() }
